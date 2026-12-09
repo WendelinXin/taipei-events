@@ -1,0 +1,92 @@
+# 每日排程：抓資料 → 更新網站 → 中午 12:05 推播 Telegram
+#
+# 時間說明：GitHub 的 cron 用 UTC，台北 = UTC+8。
+#   03:20 UTC = 台北 11:20 開始抓資料，做完後等到台北 12:05 才推播。
+#   GitHub 排程常延遲 5～30 分鐘，提早開始可以吸收延遲；真的晚於 12:05 就立即推。
+name: 每日更新與推播
+
+on:
+  schedule:
+    - cron: "20 3 * * *"
+  # 手動執行：可在 Actions 頁面按「Run workflow」
+  workflow_dispatch:
+    inputs:
+      notify:
+        description: "要推播 Telegram 嗎？"
+        type: boolean
+        default: false
+      wait:
+        description: "推播前等到台北 12:05？"
+        type: boolean
+        default: false
+  # 改了網站或程式時自動重新部署（不推播）
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: write   # 把每日資料 commit 回 repo
+  pages: write      # 部署 GitHub Pages
+  id-token: write   # Pages 部署需要
+
+# 同時只跑一個，避免兩次執行互相覆蓋 seen.json
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安裝套件
+        run: pip install -r requirements.txt
+
+      - name: 單元測試
+        run: python -m pytest -q
+
+      - name: 抓取並整併資料
+        run: python scripts/build.py
+
+      - name: 把資料 commit 回 repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data data
+          # 沒有變動就不 commit
+          git diff --cached --quiet || git commit -m "資料更新 $(TZ=Asia/Taipei date +%F)"
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: 部署 GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: 推播 Telegram
+        # 排程執行一定推播；手動執行時依勾選決定
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.notify)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SITE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.wait }}" = "true" ]; then
+            python scripts/notify.py --wait-until 12:05
+          else
+            python scripts/notify.py
+          fi
