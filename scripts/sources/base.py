@@ -38,6 +38,8 @@ def make_event(*, source: str, source_name: str, native_id: str, title: str,
     # 不重複行政區、地點（卡片的 📍 那行已經有了）
     fallback = [f"主辦：{organizer.strip()}" if organizer.strip() else "",
                 f"票價：{price.strip()}" if price.strip() else ""]
+    if not any(fallback) and venue.strip():
+        fallback = [f"地點：{venue.strip()}"]  # 什麼都沒有時，至少說明在哪裡辦
     return {
         "id": f"{source}:{native_id}",
         "source": source,

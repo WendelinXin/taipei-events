@@ -60,7 +60,10 @@ def events() -> list[dict]:
             source="tp-zoo", source_name="臺北市立動物園",
             native_id=f"{title}|{url}", title=f"{first.get('d_category', '')}：{title}".lstrip("："),
             start=first["_start"], end=max(r["_end"] for r in rows),
-            description=first.get("d_summary") or first.get("d_brief") or "",
+            # 動物園的摘要欄位常是空的，改用「週期＋時間＋地點」組成說明
+            description=first.get("d_summary") or "{}{} 在{}舉行".format(
+                first.get("d_brief") or "", f" {first.get('d_time')}" if first.get("d_time") else "",
+                first.get("d_location") or "動物園"),
             venue=f"臺北市立動物園 {first.get('d_location') or ''}".strip(),
             address=first.get("d_address") or "臺北市文山區新光路二段30號",
             city="臺北市", time_text=time_text.strip(), url=url,
