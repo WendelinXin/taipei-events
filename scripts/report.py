@@ -33,6 +33,11 @@ def main() -> None:
         for t in sample:
             print("  ", t[:60])
 
+    print("\n== 無摘要範例（檢查摘要規則用） ==")
+    for e in [e for e in events if not e.get("summary")][:8]:
+        print(f"  [{e['source']}] {e['title'][:30]}｜說明 {len(e['description'])} 字："
+              f"{e['description'][:60]!r}｜票價 {e['price'][:20]!r}")
+
     print("\n== 摘要範例 ==")
     for e in events[:8]:
         print(f"  {e['title'][:30]} → {e['summary']}")
