@@ -31,6 +31,9 @@ jobs:
       - name: 各來源抓取結果
         run: cat site/data/meta.json
 
+      - name: 資料品質報告
+        run: python scripts/report.py
+
       - name: 預覽推播訊息
         run: python scripts/notify.py --dry-run
 
