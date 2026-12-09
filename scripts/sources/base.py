@@ -14,7 +14,8 @@ def make_event(*, source: str, source_name: str, native_id: str, title: str,
                venue: str = "", address: str = "", city: str | None = None,
                district: str | None = None, time_text: str = "", price: str = "",
                url: str = "", image: str = "", lat: float | None = None,
-               lng: float | None = None, base_categories: list[str] | None = None) -> dict:
+               lng: float | None = None, base_categories: list[str] | None = None,
+               organizer: str = "") -> dict:
     """建立一筆統一格式的活動。
 
     city / district 沒給時會從地址、地點自動判斷。
@@ -24,16 +25,19 @@ def make_event(*, source: str, source_name: str, native_id: str, title: str,
     # 城市：地址優先，其次地點名稱，最後用來源預設值
     found_city = detect_city(address) or detect_city(venue)
     city = found_city or city
-    district = district or detect_district(address, city) or detect_district(venue, city)
+    district = (district or detect_district(address, city) or detect_district(venue, city)
+                # 地址空白時（臺北旅遊網常見），再從標題與說明開頭找行政區名稱
+                or detect_district(title, city) or detect_district(desc[:300], city))
     if district and not found_city:
         city = city_of_district(district) or city  # 由行政區修正城市
     end = end or start
     if start and end and end < start:  # 來源偶爾把起訖日期填反
         start, end = end, start
 
-    # 摘要的備用內容：沒有說明時只用票價等卡片上沒顯示的資訊，
+    # 摘要的備用內容：沒有說明時用主辦單位與票價組一句，
     # 不重複行政區、地點（卡片的 📍 那行已經有了）
-    fallback = [f"票價：{price}" if price else ""]
+    fallback = [f"主辦：{organizer.strip()}" if organizer.strip() else "",
+                f"票價：{price.strip()}" if price.strip() else ""]
     return {
         "id": f"{source}:{native_id}",
         "source": source,

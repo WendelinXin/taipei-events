@@ -19,7 +19,7 @@ from pathlib import Path
 # 讓 scripts/ 底下的模組可以直接 import
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common import CATEGORIES, TPE, add_days, normalize_title, today_tpe  # noqa: E402
+from common import CATEGORIES, TPE, add_days, is_not_event, normalize_title, today_tpe  # noqa: E402
 from sources import culture, ntpc, taipei_travel, taipei_zoo  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -178,7 +178,8 @@ def main() -> int:
     # 只保留雙北、尚未結束的活動
     events = [e for e in events
               if e.get("start") and (e.get("end") or e["start"]) >= today
-              and e.get("city") in ("臺北市", "新北市")]
+              and e.get("city") in ("臺北市", "新北市")
+              and not is_not_event(e["title"])]  # 濾掉公告、補助、徵件等非活動訊息
     events = dedupe(events)
 
     seen = load_json(SEEN_FILE, {})

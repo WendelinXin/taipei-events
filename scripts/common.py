@@ -198,6 +198,15 @@ _KEYWORD_RULES = [
 _FESTIVAL_TAIL = re.compile(r"(?<![季章環調音])節[」』》)）]?$")
 
 
+def is_not_event(title: str) -> bool:
+    """判斷是否為公告、補助、徵件等「不是活動」的訊息（新北市資料常混入）。"""
+    return bool(_NOT_EVENT.search(title))
+
+
+_NOT_EVENT = re.compile(r"公告|會議紀錄|補助|徵件|徵稿|徵選|開放申請|得獎名單|宣導|招標|甄選|甄試|"
+                        r"錄取|作業要點|正式實施|歡迎(大家)?(轉知)?分享|周邊館|POSTCARD", re.I)
+
+
 def categorize(title: str, text: str = "", base: list[str] | None = None) -> list[str]:
     """回傳活動的類別清單（可多個）。
 
@@ -205,11 +214,15 @@ def categorize(title: str, text: str = "", base: list[str] | None = None) -> lis
     再用關鍵字從標題與內容補判，最後依 CATEGORIES 順序排序。
     """
     cats = set(base or [])
-    # 標題權重最高；內容只取前 120 字，避免長文偶然提到某字就被誤判
-    haystack = f"{title} {text[:120]}"
+    # 先只看標題：說明裡常順帶提到「聖誕」「親子」等字，拿來判斷容易誤判
     for name, pattern in _KEYWORD_RULES:
-        if pattern.search(haystack):
+        if pattern.search(title):
             cats.add(name)
+    # 標題判斷不出來時，才用說明前 120 字補判比較不會誤判的類別
+    if not cats:
+        for name, pattern in _KEYWORD_RULES:
+            if name in ("展覽", "市集", "演唱會") and pattern.search(text[:120]):
+                cats.add(name)
     # 標題以「節」結尾通常是節慶（例如「客庄產業節」「美食節」），但排除「季節」「章節」
     if _FESTIVAL_TAIL.search(title.strip()):
         cats.add("節慶")

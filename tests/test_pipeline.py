@@ -138,3 +138,27 @@ def test_message_fits_telegram_limit():
     text = notify.build_message(data, meta, "https://example.github.io/taipei-events/")
     assert len(text) <= notify.TELEGRAM_LIMIT
     assert "今日新增 300 筆" in text and "抓取失敗" in text and "還有" in text
+
+
+def test_festival_not_from_description():
+    # 說明提到聖誕，但標題是故事屋 → 不該被判成節慶
+    assert categorize("彩虹故事屋", "聖誕節特別場，歡迎小朋友參加") == ["親子"]
+
+
+def test_not_event_filter():
+    from common import is_not_event
+    assert is_not_event("公告新北市政府文化局會議紀錄")
+    assert is_not_event("2026年度第一期各類別常態補助")
+    assert not is_not_event("板橋聖誕手作市集")
+
+
+def test_district_from_title_when_no_address():
+    ev = make_event(source="tp-travel", source_name="x", native_id="9", title="特展",
+                    start="2099-01-01", city="臺北市", description="地點在士林區的天文館")
+    assert ev["district"] == "士林區"
+
+
+def test_summary_fallback_uses_organizer():
+    ev = make_event(source="culture", source_name="x", native_id="1", title="音樂會",
+                    start="2099-01-01", city="臺北市", price="500", organizer="某樂團")
+    assert ev["summary"] == "主辦：某樂團｜票價：500"

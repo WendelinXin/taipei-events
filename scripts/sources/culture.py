@@ -51,6 +51,7 @@ def events() -> list[dict]:
                 image=r.get("imageUrl", ""),
                 lat=_to_float(first.get("latitude")), lng=_to_float(first.get("longitude")),
                 base_categories=[category],
+                organizer=r.get("showUnit") or "、".join(r.get("masterUnit") or []),
             ))
     return result
 
