@@ -1,0 +1,44 @@
+# PR 檢查：跑測試，並用真實資料試抓一次（不 commit、不部署、不推播）
+name: PR 檢查
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安裝套件
+        run: pip install -r requirements.txt
+
+      - name: 單元測試
+        run: python -m pytest -q
+
+      - name: 用真實資料試抓
+        run: python scripts/build.py
+
+      - name: 各來源抓取結果
+        run: cat site/data/meta.json
+
+      - name: 資料品質報告
+        run: python scripts/report.py
+
+      - name: 預覽推播訊息
+        run: python scripts/notify.py --dry-run
+
+      # 抓到的資料打包成 artifact，可下載檢查
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-preview
+          path: site

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>雙北活動</title>
+  <meta name="description" content="雙北展覽、市集、節慶、演唱會、親子活動與景點，每日自動更新。">
+  <meta name="theme-color" content="#1f6feb">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 頁首：標題、資料日期、分頁切換 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>雙北活動</h1>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="events" aria-selected="true">活動</button>
+        <button role="tab" data-tab="attractions" aria-selected="false">景點</button>
+      </nav>
+      <button class="icon-btn" id="help-btn" title="快捷鍵說明（?）" aria-label="快捷鍵說明">?</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 篩選區：手機上可收合 -->
+    <section class="filters" aria-label="篩選">
+      <div class="search-row">
+        <input id="q" type="search" placeholder="搜尋標題、內容、地點…（按 / ）" autocomplete="off">
+        <button class="icon-btn filter-toggle" id="filter-toggle" aria-expanded="false">篩選</button>
+      </div>
+
+      <div class="filter-body" id="filter-body">
+        <!-- 日期（只在活動分頁顯示） -->
+        <div class="filter-group" data-only="events">
+          <span class="filter-label">日期</span>
+          <div class="chips" id="date-chips">
+            <button data-range="all">全部</button>
+            <button data-range="today">今天</button>
+            <button data-range="weekend">本週末</button>
+            <button data-range="7">7 天內</button>
+            <button data-range="30">30 天內</button>
+            <button data-range="custom">自訂</button>
+          </div>
+          <div class="custom-range" id="custom-range" hidden>
+            <input type="date" id="from"> – <input type="date" id="to">
+          </div>
+        </div>
+
+        <!-- 城市與行政區 -->
+        <div class="filter-group">
+          <span class="filter-label">地區</span>
+          <div class="chips" id="city-chips">
+            <button data-city="">雙北</button>
+            <button data-city="臺北市">臺北市</button>
+            <button data-city="新北市">新北市</button>
+          </div>
+          <details class="district-picker">
+            <summary id="district-summary">行政區：全部</summary>
+            <div class="district-list" id="district-list"></div>
+          </details>
+        </div>
+
+        <!-- 類別（活動用固定類別，景點用來源標籤） -->
+        <div class="filter-group">
+          <span class="filter-label">類別</span>
+          <div class="chips" id="cat-chips"></div>
+        </div>
+
+        <div class="filter-group" data-only="events">
+          <label class="toggle"><input type="checkbox" id="only-new"> 只看今日新增</label>
+        </div>
+
+        <button class="link-btn" id="clear-btn">清除篩選（Esc）</button>
+      </div>
+    </section>
+
+    <!-- 結果列表 -->
+    <section class="results" aria-live="polite">
+      <div class="result-meta">
+        <span id="count"></span>
+        <span id="updated" class="muted"></span>
+      </div>
+      <div id="list" class="cards"></div>
+      <button id="more-btn" class="more-btn" hidden>顯示更多</button>
+      <p id="empty" class="empty" hidden>沒有符合條件的項目，試試放寬篩選。</p>
+    </section>
+  </main>
+
+  <!-- 快捷鍵說明 -->
+  <dialog id="help">
+    <h2>快捷鍵</h2>
+    <table>
+      <tr><td><kbd>/</kbd></td><td>跳到搜尋框</td></tr>
+      <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>下一筆／上一筆</td></tr>
+      <tr><td><kbd>c</kbd></td><td>複製選取項目的資訊＋連結</td></tr>
+      <tr><td><kbd>l</kbd></td><td>只複製連結</td></tr>
+      <tr><td><kbd>o</kbd></td><td>開啟原始網頁</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>展開／收合完整說明</td></tr>
+      <tr><td><kbd>1</kbd> / <kbd>2</kbd></td><td>切換活動／景點</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>清除篩選（在搜尋框內則離開搜尋框）</td></tr>
+      <tr><td><kbd>?</kbd></td><td>顯示這個說明</td></tr>
+    </table>
+    <p class="muted">手機上每張卡片的「複製」按鈕功能等同 <kbd>c</kbd>。</p>
+    <form method="dialog"><button>關閉</button></form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
