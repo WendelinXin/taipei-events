@@ -162,3 +162,21 @@ def test_summary_fallback_uses_organizer():
     ev = make_event(source="culture", source_name="x", native_id="1", title="音樂會",
                     start="2099-01-01", city="臺北市", price="500", organizer="某樂團")
     assert ev["summary"] == "主辦：某樂團｜票價：500"
+
+
+def test_rerun_same_day_keeps_new():
+    # 同一天重跑（備援排程、手動執行）時，今日新增不能被歸零
+    seen = {"tp-travel:1": "2099-01-01"}
+    evs = [_ev("tp-travel", "1", "A活動"), _ev("tp-travel", "2", "B活動")]
+    build.mark_new(evs, seen, "2099-01-02", "2099-01-01")
+    again = [_ev("tp-travel", "1", "A活動"), _ev("tp-travel", "2", "B活動")]
+    build.mark_new(again, seen, "2099-01-02", "2099-01-01")
+    assert [e["is_new"] for e in again] == [False, True]
+
+
+def test_baseline_day_rerun_stays_baseline():
+    seen = {}
+    build.mark_new([_ev("tp-travel", "1", "A")], seen, "2099-01-01", "2099-01-01")
+    again = [_ev("tp-travel", "1", "A")]
+    assert build.mark_new(again, seen, "2099-01-01", "2099-01-01") is True
+    assert again[0]["is_new"] is False

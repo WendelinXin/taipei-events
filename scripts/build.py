@@ -25,6 +25,7 @@ from sources import culture, ntpc, taipei_travel, taipei_zoo  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SITE_DATA = ROOT / "site" / "data"
 SEEN_FILE = ROOT / "data" / "seen.json"
+STATE_FILE = ROOT / "data" / "state.json"  # 記錄基準日與最後推播日
 
 # 活動來源：(代號, 顯示名稱, 抓取函式)。
 # 順序也是去重時的優先順序：排前面的來源保留為主資料。
@@ -145,17 +146,22 @@ def dedupe(events: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- 新增判定
 
-def mark_new(events: list[dict], seen: dict[str, str], today: str) -> bool:
+def mark_new(events: list[dict], seen: dict[str, str], today: str,
+             baseline_date: str | None = None) -> bool:
     """依 seen.json 判定每筆活動的 first_seen 與 is_new，並更新 seen。
 
-    回傳 baseline：seen 原本是空的（第一次執行）時為 True，
-    這時全部活動都只記錄為基準，不算「今日新增」，避免第一則推播被灌爆。
+    「今日新增」= 第一次出現日期是今天。用日期判斷（而不是「這次才出現」），
+    所以同一天重跑多次（排程補跑、手動執行）結果都一樣，不會把新增歸零。
+
+    baseline_date：第一次建立資料的日期。那一天所有活動都是「第一次出現」，
+    但只算基準、不算新增，避免第一則推播被灌爆。
+    回傳今天是否為基準日。
     """
-    baseline = not seen
+    baseline = (not seen) or baseline_date == today
     for ev in events:
         known = [seen[i] for i in ev["member_ids"] if i in seen]
         ev["first_seen"] = min(known) if known else today
-        ev["is_new"] = (not baseline) and not known
+        ev["is_new"] = (not baseline) and ev["first_seen"] == today
         for i in ev["member_ids"]:
             seen.setdefault(i, ev["first_seen"])
     # 清掉太舊的紀錄
@@ -183,7 +189,10 @@ def main() -> int:
     events = dedupe(events)
 
     seen = load_json(SEEN_FILE, {})
-    baseline = mark_new(events, seen, today)
+    state = load_json(STATE_FILE, {})
+    # 舊版沒有 state.json：seen 裡最早的日期就是基準日
+    state.setdefault("baseline_date", min(seen.values()) if seen else today)
+    baseline = mark_new(events, seen, today, state["baseline_date"])
 
     events.sort(key=lambda e: (e["start"], e["title"]))
     attrs.sort(key=lambda a: (a.get("city") or "", a.get("district") or "", a["name"]))
@@ -197,6 +206,7 @@ def main() -> int:
         "generated_at": generated, "date": today, "baseline": baseline,
         "sources": {**ev_status, **at_status}}, pretty=True)
     write_json(SEEN_FILE, dict(sorted(seen.items())), pretty=True)
+    write_json(STATE_FILE, state, pretty=True)
 
     new_count = sum(e["is_new"] for e in events)
     print(f"完成：活動 {len(events)} 筆（今日新增 {new_count}），景點 {len(attrs)} 筆，基準模式={baseline}")

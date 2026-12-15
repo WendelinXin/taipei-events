@@ -1,13 +1,19 @@
 # 每日排程：抓資料 → 更新網站 → 中午 12:05 推播 Telegram
 #
 # 時間說明：GitHub 的 cron 用 UTC，台北 = UTC+8。
-#   03:20 UTC = 台北 11:20 開始抓資料，做完後等到台北 12:05 才推播。
-#   GitHub 排程常延遲 5～30 分鐘，提早開始可以吸收延遲；真的晚於 12:05 就立即推。
+#   第一個排程在台北 11:20 開始抓資料，做完後等到 12:05 才推播。
+#
+# 問題點：GitHub 的排程不保證執行，負載高時會延遲甚至整次被丟掉
+# （2026-12-15 就整天沒有觸發）。所以另外加了三個備援排程；
+# 推播成功後會記在 data/state.json，後面的排程看到今天已推過就直接略過。
 name: 每日更新與推播
 
 on:
   schedule:
-    - cron: "20 3 * * *"
+    - cron: "20 3 * * *"   # 台北 11:20（主要）
+    - cron: "47 3 * * *"   # 台北 11:47（備援）
+    - cron: "13 4 * * *"   # 台北 12:13（備援，已過 12:05 會立即推）
+    - cron: "41 4 * * *"   # 台北 12:41（備援）
   # 手動執行：可在 Actions 頁面按「Run workflow」
   workflow_dispatch:
     inputs:
@@ -42,51 +48,84 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # 明確指定 main：排隊中的備援排程要拿到前一次推播後的最新 state.json
       - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      # 排程觸發時，若今天已推播過就略過後面所有步驟
+      - name: 檢查今天是否已推播
+        id: state
+        run: |
+          # 只用標準函式庫讀 state.json（這時還沒安裝套件）
+          SENT=$(python3 -c "import json,datetime,zoneinfo,pathlib; p=pathlib.Path('data/state.json'); s=json.loads(p.read_text()) if p.exists() else {}; print('sent' if s.get('last_notified')==datetime.datetime.now(zoneinfo.ZoneInfo('Asia/Taipei')).date().isoformat() else 'pending')")
+          echo "今天推播狀態：$SENT"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$SENT" = "sent" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "今天已推播過，這次備援排程略過"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-python@v5
+        if: steps.state.outputs.skip != 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: 安裝套件
+        if: steps.state.outputs.skip != 'true'
         run: pip install -r requirements.txt
 
       - name: 單元測試
+        if: steps.state.outputs.skip != 'true'
         run: python -m pytest -q
 
       - name: 抓取並整併資料
+        if: steps.state.outputs.skip != 'true'
         run: python scripts/build.py
 
       - name: 把資料 commit 回 repo
+        if: steps.state.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/data data
           # 沒有變動就不 commit
           git diff --cached --quiet || git commit -m "資料更新 $(TZ=Asia/Taipei date +%F)"
-          git push
+          git pull --rebase -q origin main && git push
 
       - uses: actions/configure-pages@v5
+        if: steps.state.outputs.skip != 'true'
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.state.outputs.skip != 'true'
         with:
           path: site
 
       - name: 部署 GitHub Pages
+        if: steps.state.outputs.skip != 'true'
         id: deploy
         uses: actions/deploy-pages@v4
 
       - name: 推播 Telegram
         # 排程執行一定推播；手動執行時依勾選決定
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.notify)
+        if: steps.state.outputs.skip != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.notify))
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SITE_URL: ${{ steps.deploy.outputs.page_url }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.wait }}" = "true" ]; then
-            python scripts/notify.py --wait-until 12:05
+            python scripts/notify.py --once --wait-until 12:05
           else
             python scripts/notify.py
           fi
+
+      # 記錄今天已推播（state.json），讓後面的備援排程略過
+      - name: 記錄推播狀態
+        if: steps.state.outputs.skip != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.notify))
+        run: |
+          git add data/state.json
+          git diff --cached --quiet || git commit -m "推播紀錄 $(TZ=Asia/Taipei date +%F)"
+          git pull --rebase -q origin main && git push
