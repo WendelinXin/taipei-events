@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-15T18:48:54+08:00",
- "date": "2026-12-15",
+ "generated_at": "2026-12-16T07:23:32+08:00",
+ "date": "2026-12-16",
  "baseline": false,
  "sources": {
   "tp-travel": {
@@ -31,7 +31,7 @@
   "culture": {
    "name": "文化部藝文資訊平台",
    "ok": true,
-   "count": 300
+   "count": 35
   },
   "tp-attr": {
    "name": "臺北旅遊網景點",
