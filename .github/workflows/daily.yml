@@ -43,7 +43,9 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # 排程可能提早或延後很多才觸發（12/16 在台北 07:22 就開始），
+    # 要能一路等到 12:05，所以給足 6 小時（公開 repo 的 Actions 分鐘數免費）
+    timeout-minutes: 350
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
