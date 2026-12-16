@@ -28,6 +28,7 @@ from common import CATEGORIES, TPE, fmt_md  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE_DATA = ROOT / "site" / "data"
+STATE_FILE = ROOT / "data" / "state.json"  # last_notified：最後成功推播的日期
 
 TELEGRAM_LIMIT = 4096   # Telegram 單則訊息字數上限
 MAX_NEW = 15            # 「今日新增」最多列幾筆
@@ -156,7 +157,21 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--wait-until", help="等到台北時間 HH:MM 再推播")
     parser.add_argument("--dry-run", action="store_true", help="只印出訊息")
+    parser.add_argument("--once", action="store_true",
+                        help="今天已推播過就略過（排程用：一天有多個備援排程，只推第一次）")
+    parser.add_argument("--check", action="store_true",
+                        help="只檢查今天是否已推播：已推播輸出 sent，否則 pending")
     args = parser.parse_args()
+
+    state = json.loads(STATE_FILE.read_text(encoding="utf-8")) if STATE_FILE.exists() else {}
+    today = datetime.now(TPE).date().isoformat()
+    already = state.get("last_notified") == today
+    if args.check:
+        print("sent" if already else "pending")
+        return 0
+    if args.once and already:
+        print(f"今天（{today}）已推播過，略過")
+        return 0
 
     data = json.loads((SITE_DATA / "events.json").read_text(encoding="utf-8"))
     meta = json.loads((SITE_DATA / "meta.json").read_text(encoding="utf-8"))
@@ -174,6 +189,9 @@ def main() -> int:
     if args.wait_until:
         wait_until(args.wait_until)
     send_telegram(text)
+    # 記錄今天已推播，讓後面的備援排程不會重複推
+    state["last_notified"] = today
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
     print("推播完成")
     return 0
 
