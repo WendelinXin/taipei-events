@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 350
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       # 明確指定 main：排隊中的備援排程要拿到前一次推播後的最新 state.json
       - uses: actions/checkout@v4
@@ -105,9 +105,23 @@ jobs:
         with:
           path: site
 
+      # 問題點：deploy-pages 偶爾會在 artifact 剛上傳完時查不到它
+      # （"Fetching artifact metadata failed"，GitHub 已知的間歇問題），
+      # 所以失敗時等 30 秒再試一次；就算部署還是失敗，也不影響後面的推播。
       - name: 部署 GitHub Pages
         if: steps.state.outputs.skip != 'true'
         id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: 等待後重試部署
+        if: steps.state.outputs.skip != 'true' && steps.deploy.outcome == 'failure'
+        run: sleep 30
+
+      - name: 重試部署 GitHub Pages
+        if: steps.state.outputs.skip != 'true' && steps.deploy.outcome == 'failure'
+        id: deploy_retry
+        continue-on-error: true
         uses: actions/deploy-pages@v4
 
       - name: 推播 Telegram
@@ -116,7 +130,8 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          SITE_URL: ${{ steps.deploy.outputs.page_url }}
+          # 部署失敗時 page_url 會是空的，notify.py 會改用 repo 名稱推算網址
+          SITE_URL: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.wait }}" = "true" ]; then
             python scripts/notify.py --once --wait-until 12:05
@@ -131,3 +146,10 @@ jobs:
           git add data/state.json
           git diff --cached --quiet || git commit -m "推播紀錄 $(TZ=Asia/Taipei date +%F)"
           git pull --rebase -q origin main && git push
+
+      # 推播已經送出後，才讓部署失敗反映在 Actions 狀態上，方便發現問題
+      - name: 回報部署結果
+        if: steps.state.outputs.skip != 'true' && steps.deploy.outcome == 'failure' && steps.deploy_retry.outcome != 'success'
+        run: |
+          echo "::error::GitHub Pages 部署兩次都失敗，網站資料沒有更新（推播不受影響）"
+          exit 1
