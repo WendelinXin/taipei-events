@@ -14,7 +14,9 @@ on:
     - cron: "47 3 * * *"   # 台北 11:47（備援）
     - cron: "13 4 * * *"   # 台北 12:13（備援，已過 12:05 會立即推）
     - cron: "41 4 * * *"   # 台北 12:41（備援）
-  # 手動執行：可在 Actions 頁面按「Run workflow」
+  # 手動執行：可在 Actions 頁面按「Run workflow」。
+  # cron-job.org 每天 11:50 也用這個入口觸發（notify=true、wait=true），
+  # 這種「外部排程」的行為與 GitHub 排程相同：等到 12:05 推播、一天只推一次。
   workflow_dispatch:
     inputs:
       notify:
@@ -46,6 +48,9 @@ jobs:
     # 排程可能提早或延後很多才觸發（12/16 在台北 07:22 就開始），
     # 要能一路等到 12:05，所以給足 6 小時（公開 repo 的 Actions 分鐘數免費）
     timeout-minutes: 350
+    env:
+      # AUTO=true 表示這是「每日自動推播」：GitHub 排程，或外部排程（手動觸發且勾選 wait）
+      AUTO: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.notify && inputs.wait) }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
@@ -62,9 +67,9 @@ jobs:
           # 只用標準函式庫讀 state.json（這時還沒安裝套件）
           SENT=$(python3 -c "import json,datetime,zoneinfo,pathlib; p=pathlib.Path('data/state.json'); s=json.loads(p.read_text()) if p.exists() else {}; print('sent' if s.get('last_notified')==datetime.datetime.now(zoneinfo.ZoneInfo('Asia/Taipei')).date().isoformat() else 'pending')")
           echo "今天推播狀態：$SENT"
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$SENT" = "sent" ]; then
+          if [ "$AUTO" = "true" ] && [ "$SENT" = "sent" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "今天已推播過，這次備援排程略過"
+            echo "今天已推播過，這次排程略過"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
@@ -133,7 +138,7 @@ jobs:
           # 部署失敗時 page_url 會是空的，notify.py 會改用 repo 名稱推算網址
           SITE_URL: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.wait }}" = "true" ]; then
+          if [ "$AUTO" = "true" ]; then
             python scripts/notify.py --once --wait-until 12:05
           else
             python scripts/notify.py

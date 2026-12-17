@@ -53,6 +53,31 @@ Token 只存在 GitHub secrets，不會出現在程式碼或網站上。
 ### 4. 手動測試一次
 **Actions → 每日更新與推播 → Run workflow**，勾選「要推播 Telegram 嗎？」，幾分鐘後應該會收到訊息。
 
+### 5. 用 cron-job.org 準時觸發（建議）
+
+GitHub 排程常延遲好幾個小時，所以改由免費的 cron-job.org 每天 11:50 觸發，
+workflow 會等到 12:05 推播。GitHub 自己的排程保留為備援，當天已推過就自動略過。
+
+**(1) 建立 GitHub Token**（只給這個 repo、只能觸發 Actions）
+1. GitHub 右上頭像 → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token
+2. Token name：`cron-job taipei-events`；Expiration：選 1 年（到期要重建）
+3. Repository access：**Only select repositories** → `taipei-events`
+4. Permissions → Repository permissions → **Actions：Read and write**（其他都不用）
+5. 產生後複製 Token（只會顯示一次）
+
+**(2) 在 cron-job.org 建立排程**
+1. 到 https://cron-job.org 註冊並登入 → Create cronjob
+2. URL：`https://api.github.com/repos/WendelinXin/taipei-events/actions/workflows/daily.yml/dispatches`
+3. Execution schedule：Custom → 每天 **11:50**，Time zone 選 **Asia/Taipei**
+4. Advanced：
+   - Request method：**POST**
+   - Headers：
+     - `Authorization`：`Bearer 你的Token`
+     - `Accept`：`application/vnd.github+json`
+     - `Content-Type`：`application/json`
+   - Request body：`{"ref":"main","inputs":{"notify":"true","wait":"true"}}`
+5. 儲存後按 **Test run**，回應 **204** 就成功（會真的跑一次，當天沒推過的話會推播）
+
 ## 網站快捷鍵
 
 | 按鍵 | 功能 |
