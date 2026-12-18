@@ -26,6 +26,7 @@ def events() -> list[dict]:
     result = []
     for code, category in CATEGORY_MAP.items():
         rows = http_get(API, params={"method": "doFindTypeJ", "category": code}).json()
+        before = len(result)
         for r in rows:
             # 一個活動可能有多個場次（不同城市巡演），只取雙北的場次
             shows = [s for s in r.get("showInfo") or [] if detect_city(s.get("location"))]
@@ -53,6 +54,8 @@ def events() -> list[dict]:
                 base_categories=[category],
                 organizer=r.get("showUnit") or "、".join(r.get("masterUnit") or []),
             ))
+        # 每個分類的全國筆數與雙北筆數，方便從 log 判斷是哪個分類出問題
+        print(f"       文化部分類 {code}（{category}）：全國 {len(rows)} 筆，雙北 {len(result) - before} 筆")
     return result
 
 
