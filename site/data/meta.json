@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-21T11:51:17+08:00",
- "date": "2026-12-21",
+ "generated_at": "2026-12-22T11:51:19+08:00",
+ "date": "2026-12-22",
  "baseline": false,
  "sources": {
   "tp-travel": {
@@ -21,7 +21,7 @@
   "ntpc-recent": {
    "name": "新北市政府近期活動",
    "ok": true,
-   "count": 112
+   "count": 113
   },
   "ntpc-hakka": {
    "name": "新北市客家事務局",
