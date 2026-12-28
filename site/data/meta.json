@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T11:51:03+08:00",
+ "generated_at": "2026-12-28T22:32:43+08:00",
  "date": "2026-12-28",
  "baseline": false,
  "sources": {
   "tp-travel": {
    "name": "臺北旅遊網",
    "ok": true,
-   "count": 19
+   "count": 20
   },
   "tp-zoo": {
    "name": "臺北市立動物園",
@@ -31,7 +31,7 @@
   "culture": {
    "name": "文化部藝文資訊平台",
    "ok": true,
-   "count": 272
+   "count": 270
   },
   "tp-attr": {
    "name": "臺北旅遊網景點",
