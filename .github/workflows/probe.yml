@@ -1,0 +1,15 @@
+# 一次性：探測候選資料來源（只在 probe/ 分支執行，用完會刪掉分支）
+name: 探測資料來源
+on:
+  push:
+    branches: ["probe/**"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - run: python probe/probe.py
