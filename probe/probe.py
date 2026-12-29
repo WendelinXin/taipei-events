@@ -1,71 +1,42 @@
-"""一次性探測：檢查候選活動資料來源能否抓取、筆數與欄位。"""
-import json, re, requests
-H={"User-Agent":"Mozilla/5.0 (taipei-events probe)","Accept":"*/*"}
-def get(url, **kw):
-    try:
-        r=requests.get(url,headers=H,timeout=30,**kw); return r
-    except Exception as e:
-        print("  ERR",url,e); return None
-def show_json(name,url):
-    r=get(url)
-    if r is None: return
-    print(f"\n### {name}\n  {url}\n  status {r.status_code} type {r.headers.get('content-type')} len {len(r.content)}")
-    try:
-        j=r.json()
-    except Exception:
-        print("  text:",r.text[:300].replace("\n"," ")); return
-    rows=j
-    if isinstance(j,dict):
-        for k in ("result","data","Data","XML_Head","records","infos"):
-            if k in j: rows=j[k]; break
-        if isinstance(rows,dict):
-            for k in ("results","Infos","Info","records"):
-                if k in rows: rows=rows[k]; break
-        if isinstance(rows,dict) and "Info" in rows.get("Infos",{}): rows=rows["Infos"]["Info"]
-    if isinstance(rows,list):
-        print("  rows",len(rows))
-        if rows: print("  keys",list(rows[0].keys())[:30] if isinstance(rows[0],dict) else rows[0]); print("  sample",json.dumps(rows[0],ensure_ascii=False)[:600])
-    else:
-        print("  json:",json.dumps(j,ensure_ascii=False)[:600])
-def datagov(id_):
-    r=get(f"https://data.gov.tw/api/v2/rest/dataset/{id_}")
-    print(f"\n=== data.gov.tw {id_}")
-    if r is None: return
-    try:
-        j=r.json()["result"]
-    except Exception:
-        print("  ",r.status_code,r.text[:200]); return
-    print("  title",j.get("title"),"| freq",j.get("updateFrequency"),"| org",j.get("publisher"))
-    for d in j.get("distribution",[])[:3]:
-        print("  dist",d.get("resourceFormat"),d.get("resourceDownloadUrl"))
-        u=d.get("resourceDownloadUrl")
-        if u and d.get("resourceFormat","").upper() in ("JSON","CSV","XML"):
-            if d.get("resourceFormat").upper()=="JSON": show_json("  ->"+str(j.get("title")),u)
-            else:
-                rr=get(u)
-                if rr is not None: print("   ",rr.status_code,len(rr.content),rr.text[:400].replace("\n"," | "))
-            break
-def datataipei(q):
-    r=requests.post("https://data.taipei/api/v2/frontstage/tpeod/dataset.search",json={"q":q,"page":1,"limit":15},headers=H,timeout=30) if False else None
-for id_ in ["128616","132264","6478","6012"]:
-    datagov(id_)
-# 觀光署活動（全國）
-show_json("觀光署 活動 JSON","https://media.taiwan.net.tw/XMLReleaseALL_public/activity_C_f.json")
-# 網頁（看看有無 JSON/RSS）
-for name,u in [("華山 展演","https://www.huashan1914.com/w/huashan1914/exhibition"),
-               ("松菸 展演","https://www.songshanculturalpark.org/exhibition"),
-               ("北流 活動","https://www.tmc.taipei/show/"),
-               ("北美館 展覽","https://www.tfam.museum/Exhibition/Exhibition.aspx?ddlLang=zh-tw"),
-               ("北市圖 藝文","https://tpml.gov.taipei/News.aspx?n=3951678DEC0A8461&sms=9D72E82EC16F3E64")]:
+"""第二輪探測：文化部全類別的雙北筆數、華山/北流/松菸/北美館網頁結構。"""
+import re, json, collections, requests
+H={"User-Agent":"Mozilla/5.0 (taipei-events probe)"}
+def get(u,**k):
+    try: return requests.get(u,headers=H,timeout=40,**k)
+    except Exception as e: print("ERR",u,e)
+# 1) 文化部 category=all：雙北各類別筆數
+r=get("https://cloud.culture.tw/frontsite/trans/SearchShowAction.do?method=doFindTypeJ&category=all")
+rows=r.json(); c=collections.Counter(); ex={}
+for x in rows:
+    loc=" ".join((s.get("location","") or "")+(s.get("locationName","") or "") for s in x.get("showInfo",[]))
+    if re.search(r"臺北|台北|新北",loc):
+        c[x["category"]]+=1; ex.setdefault(x["category"],x["title"])
+print("文化部 all 總數",len(rows),"雙北",sum(c.values()))
+for k,v in sorted(c.items(),key=lambda t:-t[1]): print("  類別",k,v,ex[k])
+# 2) 網頁結構片段
+def snip(name,u,pat,n=3,w=700):
     r=get(u)
-    if r is not None:
-        t=r.text
-        print(f"\n### {name} {u}\n  status {r.status_code} len {len(t)}")
-        print("  json/api links:",sorted(set(re.findall(r'["\'](\/?[\w\/\-\.]*(?:api|json|rss|ajax)[\w\/\-\.\?=&]*)["\']',t,re.I)))[:15])
-        print("  title snippets:",re.findall(r'<h[23][^>]*>\s*([^<]{4,60})',t)[:8])
-# data.taipei 搜尋
-for q in ["活動","展覽","市集","藝文","行事曆"]:
+    if not r: return
+    t=r.text; print(f"\n### {name} {r.status_code} {len(t)}")
+    for m in list(re.finditer(pat,t))[:n]:
+        print("  ...",re.sub(r"\s+"," ",t[max(0,m.start()-200):m.start()+w]))
+snip("華山","https://www.huashan1914.com/w/huashan1914/exhibition","市集",2)
+snip("北流","https://www.tmc.taipei/show/","AKMU",1,1200)
+r=get("https://www.songshanculturalpark.org/exhibition")
+if r:
+    print("\n### 松菸 html head",re.sub(r"\s+"," ",r.text[:1500]))
+    print("  scripts",re.findall(r'src="([^"]+\.js[^"]*)"',r.text)[:10])
+for u in ["https://www.songshanculturalpark.org/api/exhibition","https://www.songshanculturalpark.org/api/exhibitions?lang=zh"]:
+    rr=get(u); print(" ",u,rr.status_code if rr else None,(rr.text[:300] if rr else ""))
+snip("北美館 RSS","https://www.tfam.museum/template/RSS.aspx","<item",2,600)
+r=get("https://www.tfam.museum/Exhibition/Exhibition.aspx?ddlLang=zh-tw")
+if r: print("  tfam 當期:",re.findall(r'<a[^>]+href="([^"]*ExhibitionDetail[^"]*)"[^>]*>',r.text)[:5])
+# 3) data.taipei 搜尋（換參數試）
+for body in [{"q":"藝文活動"},{"keyword":"藝文活動","filters":{}},{"query":"藝文活動"}]:
     try:
-        r=requests.post("https://data.taipei/api/v2/frontstage/tpeod/dataset.search",json={"keyword":q,"page":1,"limit":20,"sort":"_score_desc"},headers={**H,"Content-Type":"application/json"},timeout=30)
-        print(f"\n=== data.taipei search {q}: {r.status_code}",r.text[:1500])
+        rr=requests.post("https://data.taipei/api/v2/frontstage/tpeod/dataset.search",json={**body,"page":1,"limit":10},headers=H,timeout=30)
+        res=rr.json()["payload"]
+        print("\n data.taipei",body,res.get("search_count"),[ (x["title"],x["pid"],x.get("org_name")) for x in res["search_result"][:10]])
     except Exception as e: print("ERR",e)
+rr=get("https://data.taipei/api/frontstage/tpeod/dataset.search?q=%E8%97%9D%E6%96%87%E6%B4%BB%E5%8B%95&page=1&limit=10")
+print("GET search",rr.status_code if rr else None,rr.text[:800] if rr else "")
