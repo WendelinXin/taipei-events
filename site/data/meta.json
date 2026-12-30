@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-29T11:51:11+08:00",
- "date": "2026-12-29",
+ "generated_at": "2026-12-30T11:52:54+08:00",
+ "date": "2026-12-30",
  "baseline": false,
  "sources": {
   "tp-travel": {
    "name": "臺北旅遊網",
    "ok": true,
-   "count": 20
+   "count": 19
   },
   "tp-zoo": {
    "name": "臺北市立動物園",
    "ok": true,
-   "count": 6
+   "count": 4
   },
   "ntpc-culture": {
    "name": "新北市文化局",
    "ok": true,
-   "count": 51
+   "count": 50
   },
   "ntpc-recent": {
    "name": "新北市政府近期活動",
@@ -30,8 +30,9 @@
   },
   "culture": {
    "name": "文化部藝文資訊平台",
-   "ok": true,
-   "count": 270
+   "ok": false,
+   "count": 264,
+   "error": "GET https://cloud.culture.tw/frontsite/trans/SearchShowAction.do 失敗：HTTPSConnectionPool(host='cloud.culture.tw', port=443): Max retries exceeded with url: /frontsite/trans/SearchShowAction.do?method=doFindTypeJ&category=1 (Caused by ConnectTimeoutError(<HTTPSConnection(host='cloud.culture.tw', port="
   },
   "tp-attr": {
    "name": "臺北旅遊網景點",
