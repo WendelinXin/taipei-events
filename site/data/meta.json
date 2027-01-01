@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-31T11:51:05+08:00",
- "date": "2026-12-31",
+ "generated_at": "2027-01-01T11:52:02+08:00",
+ "date": "2027-01-01",
  "baseline": false,
  "sources": {
   "tp-travel": {
    "name": "臺北旅遊網",
    "ok": true,
-   "count": 19
+   "count": 15
   },
   "tp-zoo": {
    "name": "臺北市立動物園",
    "ok": true,
-   "count": 3
+   "count": 0
   },
   "ntpc-culture": {
    "name": "新北市文化局",
    "ok": true,
-   "count": 49
+   "count": 35
   },
   "ntpc-recent": {
    "name": "新北市政府近期活動",
@@ -31,7 +31,7 @@
   "culture": {
    "name": "文化部藝文資訊平台",
    "ok": true,
-   "count": 258
+   "count": 243
   },
   "tp-attr": {
    "name": "臺北旅遊網景點",
