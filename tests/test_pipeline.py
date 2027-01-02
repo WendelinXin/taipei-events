@@ -180,3 +180,15 @@ def test_baseline_day_rerun_stays_baseline():
     again = [_ev("tp-travel", "1", "A")]
     assert build.mark_new(again, seen, "2099-01-01", "2099-01-01") is True
     assert again[0]["is_new"] is False
+
+
+def test_source_sudden_drop_uses_previous():
+    # 來源回應成功但筆數驟降 → 沿用上次資料並標記失敗
+    prev = [_ev("culture", str(i), f"活動{i}") for i in range(100)]
+    sources = [("culture", "文化部", lambda: prev[:10])]
+    items, status = build.run_sources(sources, prev, "source")
+    assert len(items) == 100 and status["culture"]["ok"] is False
+    assert "驟降" in status["culture"]["error"]
+    # 正常波動不受影響
+    items, status = build.run_sources([("culture", "文化部", lambda: prev[:80])], prev, "source")
+    assert len(items) == 80 and status["culture"]["ok"] is True

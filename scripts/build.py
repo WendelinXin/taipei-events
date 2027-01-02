@@ -42,7 +42,9 @@ ATTRACTION_SOURCES = [
     ("ntpc-attr", "新北市觀光旅遊景點", ntpc.attractions),
 ]
 
-SEEN_KEEP_DAYS = 400  # seen.json 只保留這麼多天內的紀錄，避免檔案無限長大
+SEEN_KEEP_DAYS = 400
+DROP_RATIO = 0.5          # 這次筆數低於上次的這個比例就視為異常
+DROP_MIN_PREVIOUS = 20    # 上次筆數太少時不檢查（小來源自然波動大）  # seen.json 只保留這麼多天內的紀錄，避免檔案無限長大
 
 
 def load_json(path: Path, default):
@@ -69,14 +71,18 @@ def run_sources(sources, previous: list[dict], key_field: str):
     items: list[dict] = []
     status: dict[str, dict] = {}
     for key, name, func in sources:
+        old = [x for x in previous if _source_key(x, key_field) == key]
         try:
             got = func()
+            # 問題點：來源 API 偶爾「成功」回應卻只給部分資料（12/18 文化部從 330 筆掉到 35 筆）。
+            # 筆數比上次少一半以上時視為異常，沿用上次資料，並在推播註明。
+            if len(old) >= DROP_MIN_PREVIOUS and len(got) < len(old) * DROP_RATIO:
+                raise RuntimeError(f"筆數驟降：上次 {len(old)} 筆，這次只有 {len(got)} 筆")
             items.extend(got)
             status[key] = {"name": name, "ok": True, "count": len(got)}
             print(f"[OK]   {name}: {len(got)} 筆")
         except Exception as err:  # 任何錯誤都不中斷整體流程
             traceback.print_exc()
-            old = [x for x in previous if _source_key(x, key_field) == key]
             items.extend(old)
             status[key] = {"name": name, "ok": False, "count": len(old),
                            "error": str(err)[:300]}
